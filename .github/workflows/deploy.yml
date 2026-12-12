@@ -43,3 +43,35 @@ jobs:
           context: .
           push: true
           tags: amuldockerhubrepo/blog-app:latest
+
+  # Deployment steps will go here
+  deploy:
+    runs-on: ubuntu-latest
+    needs: build-and-push
+
+    steps:
+      - name: Deploy to EC2
+        uses: appleboy/ssh-action@v1.2.0
+        env:
+          DB_USERNAME: ${{ secrets.DB_USERNAME }}
+          DB_PASSWORD: ${{ secrets.DB_PASSWORD }}
+        with:
+          host: ${{ secrets.EC2_HOST }}
+          username: ${{ secrets.EC2_USERNAME }}
+          key: ${{ secrets.EC2_SSH_KEY }}
+          envs: DB_USERNAME,DB_PASSWORD
+          script: |
+            docker pull amuldockerhubrepo/blog-app:latest
+
+            docker stop blog-app || true
+            docker rm blog-app || true
+
+            docker run -d \
+              --name blog-app \
+              --restart unless-stopped \
+              --network blog-network \
+              -p 8080:8080 \
+              -e DB_URL=jdbc:mysql://blog-mysql:3306/blogapp \
+              -e DB_USERNAME="$DB_USERNAME" \
+              -e DB_PASSWORD="$DB_PASSWORD" \
+              amuldockerhubrepo/blog-app:latest
